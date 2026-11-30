@@ -18,6 +18,8 @@ static void on_data(void) {
 
 // Läuft im Bluetooth-Task: PCM-Daten direkt an die Audioausgabe weiterreichen.
 // Signatur genau so, wie die Bibliothek sie erwartet: (const uint8_t*, uint32_t).
+// Kommt über set_raw_stream_reader, also OHNE Software-Lautstärke der Bibliothek:
+// Die Lautstärke regelt allein der Codec (siehe on_volume_change).
 static void bluetooth_audio_stream(const uint8_t *data, uint32_t len) {
     audio_output_write(data, len);
 }
@@ -30,13 +32,23 @@ static void on_sample_rate(uint16_t rate) {
     }
 }
 
+// Wird aufgerufen, wenn am Smartphone die Lautstärke geändert wird.
+// Bluetooth (AVRCP) zählt 0–127, audio_output erwartet 0–100 %.
+static void on_volume_change(int volume_0_127) {
+    uint8_t percent = (volume_0_127 * 100 + 63) / 127;   // +63: runden statt abschneiden
+    audio_output_set_volume(percent);
+}
+
 void bt_sink_init(app_event_cb_t cb) {
     s_event_cb = cb;
     // Alle set_...-Callbacks müssen VOR a2dp_sink.start() gesetzt werden.
     a2dp_sink.set_on_data_received(on_data);
-    // false: Bibliothek schreibt NICHT selbst auf I2S; I2S gehört allein audio_output.
-    a2dp_sink.set_stream_reader(bluetooth_audio_stream, false);
+    // nullptr, false: Bibliothek schreibt NICHT selbst auf I2S; I2S gehört allein audio_output.
+    a2dp_sink.set_stream_reader(nullptr, false);
+    // Audio VOR der Software-Lautstärke abholen, sonst wird doppelt leiser geregelt.
+    a2dp_sink.set_raw_stream_reader(bluetooth_audio_stream);
     a2dp_sink.set_sample_rate_callback(on_sample_rate);
+    a2dp_sink.set_avrc_rn_volumechange(on_volume_change);
 }
 
 void bt_sink_start(void) {
