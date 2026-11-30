@@ -32,7 +32,7 @@ bool audio_output_init(void) {
 
     // Lautsprecher-Verstärker (Schraubklemmen) aus: Ton nur an der Kopfhörerbuchse.
     // Für Lautsprecher direkt am Board auf true setzen.
-    kit.setPAPower(false);
+    kit.setPAPower(true);
     audio_output_set_volume(50);
 
     Serial.printf("Audio output initialized, %u Hz, volume %u %%.\n",
@@ -66,9 +66,11 @@ size_t audio_output_write(const uint8_t *data, size_t len) {
 
 void audio_output_set_volume(uint8_t percent) {
     if (percent > 100) percent = 100;
+    if (percent <= 0) percent = 0;
     LockGuard guard(s_codec_mutex);
     kit.setVolume(percent / 100.0f); // die Bibliothek erwartet 0.0 bis 1.0
     s_volume_percent = percent;
+    Serial.printf("Volume set to %u %%.\n", s_volume_percent);
 }
 
 uint8_t audio_output_get_volume(void) {
@@ -76,7 +78,6 @@ uint8_t audio_output_get_volume(void) {
 }
 
 void audio_output_stop(void) {
-    // kit.end() wäre zu viel: das schaltet I2S und Codec komplett ab.
     LockGuard guard(s_codec_mutex);
     kit.setMute(true);
     s_muted = true;

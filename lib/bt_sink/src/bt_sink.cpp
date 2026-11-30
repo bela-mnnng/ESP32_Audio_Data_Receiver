@@ -29,5 +29,5 @@ void bt_sink_start(void) {
 }
 
 void bt_sink_stop(void) {
-    a2dp_sink.end();                // ohne "true": ein späteres start() bleibt möglich
+    a2dp_sink.end();        
 }
