@@ -2,6 +2,7 @@
 #include "AudioTools.h"             // vor BluetoothA2DPSink.h, aktiviert die AudioTools-Ausgabe
 #include "BluetoothA2DPSink.h"
 #include "bt_sink.h"
+#include "audio_output.h"
 
 // Genau EIN Sink-Objekt für das ganze Programm. "static" heißt: lebt so lange
 // wie das Programm, ist aber nur in dieser Datei sichtbar.
@@ -15,13 +16,27 @@ static void on_data(void) {
     s_last_bt_data_ms = millis();
 }
 
+// Läuft im Bluetooth-Task: PCM-Daten direkt an die Audioausgabe weiterreichen.
+// Signatur genau so, wie die Bibliothek sie erwartet: (const uint8_t*, uint32_t).
+static void bluetooth_audio_stream(const uint8_t *data, uint32_t len) {
+    audio_output_write(data, len);
+}
+
+// Wird aufgerufen, wenn das Smartphone die Abtastrate festlegt (meist 44100, manchmal 48000).
+// Signatur laut Bibliothek: void (uint16_t rate).
+static void on_sample_rate(uint16_t rate) {
+    if (!audio_output_set_sample_rate(rate)) {
+        ESP_LOGW("bt_sink", "Abtastrate %u Hz nicht unterstützt", rate);
+    }
+}
+
 void bt_sink_init(app_event_cb_t cb) {
     s_event_cb = cb;
     // Alle set_...-Callbacks müssen VOR a2dp_sink.start() gesetzt werden.
     a2dp_sink.set_on_data_received(on_data);
-    // Bibliothek soll NICHT selbst auf I2S schreiben; I2S gehört allein audio_output.
-    // TODO Schritt 2: statt nullptr eigenen Callback übergeben, der audio_output_write() aufruft.
-    a2dp_sink.set_stream_reader(nullptr, false);
+    // false: Bibliothek schreibt NICHT selbst auf I2S; I2S gehört allein audio_output.
+    a2dp_sink.set_stream_reader(bluetooth_audio_stream, false);
+    a2dp_sink.set_sample_rate_callback(on_sample_rate);
 }
 
 void bt_sink_start(void) {
@@ -31,3 +46,6 @@ void bt_sink_start(void) {
 void bt_sink_stop(void) {
     a2dp_sink.end();        
 }
+
+
+
