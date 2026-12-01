@@ -4,7 +4,7 @@
  *
  * Owner: Person A
  * Genutzt von: bt_sink (Person A), spotify_connect (Person B)
- * Beschreibung: docs/schnittstellen.md
+ * Beschreibung: docs/interfaces.md
  *
  * PCM-Format für audio_output_write():
  *   16 Bit signed, little endian, Stereo, verschachtelt (L, R, L, R, ...)
@@ -42,4 +42,9 @@ uint8_t audio_output_get_volume(void);
 /* Puffer leeren und stumm schalten, z. B. beim Quellenwechsel. */
 void audio_output_stop(void);
 
-extern bool audio_output_init;
+/*
+ * Nur zum Testen: spielt duration_ms lang einen 440-Hz-Ton über
+ * audio_output_write(). Blockiert so lange.
+ */
+void audio_output_test_tone(uint32_t duration_ms);
+
