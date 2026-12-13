@@ -26,3 +26,9 @@ void bt_sink_start(void);
 
 /* Bluetooth ausschalten. Ein späteres bt_sink_start() ist weiterhin möglich. */
 void bt_sink_stop(void);
+
+/*
+ * Vom mode_controller aufgerufen: true = Audio an audio_output weiterreichen,
+ * false = empfangene Audiodaten verwerfen (z. B. während Spotify läuft).
+ */
+void bt_sink_set_output_enabled(bool enabled);
