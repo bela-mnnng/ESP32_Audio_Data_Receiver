@@ -3,6 +3,7 @@
 #include "BluetoothA2DPSink.h"
 #include "bt_sink.h"
 #include "audio_output.h"
+#include "serial_console.h"
 
 // Genau EIN Sink-Objekt für das ganze Programm. "static" heißt: lebt so lange
 // wie das Programm, ist aber nur in dieser Datei sichtbar.
@@ -41,19 +42,22 @@ static void on_volume_change(int volume_0_127) {
     audio_output_set_volume(percent);
 }
 
-// Läuft im Bluetooth-Task: wird bei Verbinden/Trennen des Smartphones aufgerufen.
+// Läuft im Bluetooth-Task: wird bei jeder Änderung der Verbindung aufgerufen
+// (getrennt, verbindet, verbunden, trennt).
 static void on_connection_state(esp_a2d_connection_state_t state, void *) {
-    if (!s_event_cb) return;
-    if (state == ESP_A2D_CONNECTION_STATE_CONNECTED){
-        s_event_cb(EVT_BT_CONNECTED);
+    console_printf("[BT] Verbindung: %s\n", a2dp_sink.to_str(state));
+    if (state == ESP_A2D_CONNECTION_STATE_CONNECTED) {
         a2dp_sink.set_discoverability(ESP_BT_NON_DISCOVERABLE);     // nach dem Verbinden nicht mehr sichtbar sein
-        Serial.println("BT connected");
-    }    
-    if (state == ESP_A2D_CONNECTION_STATE_DISCONNECTED){
-        s_event_cb(EVT_BT_DISCONNECTED);
+        if (s_event_cb) s_event_cb(EVT_BT_CONNECTED);
+    } else if (state == ESP_A2D_CONNECTION_STATE_DISCONNECTED) {
         a2dp_sink.set_discoverability(ESP_BT_GENERAL_DISCOVERABLE); // nach dem Trennen wieder sichtbar sein
-        Serial.println("BT disconnected");
-    } 
+        if (s_event_cb) s_event_cb(EVT_BT_DISCONNECTED);
+    }
+}
+
+// Läuft im Bluetooth-Task: Wiedergabe gestartet / pausiert.
+static void on_audio_state(esp_a2d_audio_state_t state, void *) {
+    console_printf("[BT] Audio: %s\n", a2dp_sink.to_str(state));
 }
 
 void bt_sink_init(app_event_cb_t cb) {
@@ -67,10 +71,12 @@ void bt_sink_init(app_event_cb_t cb) {
     a2dp_sink.set_sample_rate_callback(on_sample_rate);
     a2dp_sink.set_avrc_rn_volumechange(on_volume_change);
     a2dp_sink.set_on_connection_state_changed(on_connection_state);
+    a2dp_sink.set_on_audio_state_changed(on_audio_state);
 }
 
 void bt_sink_start(void) {
     a2dp_sink.start(BT_DEVICE_NAME);
+    console_printf("[BT] Sichtbar als \"%s\"\n", BT_DEVICE_NAME);
 }
 
 void bt_sink_stop(void) {
@@ -79,4 +85,17 @@ void bt_sink_stop(void) {
 
 void bt_sink_set_output_enabled(bool enabled) {
     s_output_enabled = enabled;
+}
+
+void bt_sink_disconnect(void) {
+    a2dp_sink.disconnect();
+}
+
+void bt_sink_make_discoverable(void) {
+    a2dp_sink.set_discoverability(ESP_BT_GENERAL_DISCOVERABLE);
+    console_printf("[BT] Sichtbar gemacht\n");
+}
+
+const char *bt_sink_state_name(void) {
+    return a2dp_sink.to_str(a2dp_sink.get_connection_state());
 }

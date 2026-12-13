@@ -1,28 +1,40 @@
+#include <Arduino.h>
 #include "mode_controller.h"
-#include "bt_sink.h"
-#include "wifi_manager.h"
-#include "spotify_connect.h"
-#include "audio_output.h"
+#include "serial_console.h"
 
-static app_mode_t s_mode = MODE_BOOT;
+#define MODE_QUEUE_LENGTH 16
 
-// Wird nur aufgerufen, wenn alle *_init() in setup() geklappt haben
-// (Fehlerfall: siehe enter_error_state() in main.cpp).
+static QueueHandle_t s_queue = nullptr;
+static volatile uint32_t s_dropped = 0;    // Ereignisse, die nicht in die Queue passten
+static uint32_t s_dropped_reported = 0;
+
 void mode_controller_init(void) {
-    bt_sink_start();
-    wifi_manager_start();
-    s_mode = MODE_WLAN_VERBINDEN;
+    if (s_queue == nullptr) {
+        s_queue = xQueueCreate(MODE_QUEUE_LENGTH, sizeof(app_event_t));
+    }
 }
 
+// Läuft im Task der meldenden Komponente (z. B. Bluetooth-Task): nur einreihen, nie warten.
 void mode_controller_post(app_event_t event) {
-    // TODO Schritt 4: Ereignis in eine FreeRTOS-Queue legen (docs/api_reference.md Abschnitt 7)
-    (void)event;
+    if (s_queue == nullptr || xQueueSend(s_queue, &event, 0) != pdTRUE) {
+        s_dropped = s_dropped + 1;   // "++" auf volatile ist in C++20 veraltet
+    }
 }
 
 void mode_controller_update(void) {
-    // TODO Schritt 4: Queue leeren, mode_fsm fragen, start()/stop() der Komponenten aufrufen
+    app_event_t event;
+    while (s_queue != nullptr && xQueueReceive(s_queue, &event, 0) == pdTRUE) {
+        mode_fsm_handle_event(event, millis());
+    }
+    mode_fsm_tick(millis());
+
+    if (s_dropped != s_dropped_reported) {
+        s_dropped_reported = s_dropped;
+        console_printf("mode_controller: %u Ereignisse verworfen (Queue voll)\n",
+                      (unsigned)s_dropped_reported);
+    }
 }
 
 app_mode_t mode_controller_get_mode(void) {
-    return s_mode;
+    return mode_fsm_get_mode();
 }

@@ -24,6 +24,13 @@ typedef enum {
     /* --- intern im mode_controller (Person A) --- */
     EVT_RETRY_TIMER,               /* Wartezeit in IDLE abgelaufen */
 
+    /* --- von Hand, über die serial_console (Person A) --- */
+    EVT_WIFI_DISABLE,              /* "wlan aus": WLAN trennen, keine neuen Versuche */
+    EVT_WIFI_ENABLE,               /* "wlan an": WLAN wieder erlauben und verbinden */
+
+    /* --- Taster KEY1 oder "bt pairing" (Person A, gemeldet von bt_pairing) --- */
+    EVT_BT_PAIRING,                /* WLAN kurz aus, damit sich ein Smartphone koppeln kann */
+
     EVT_COUNT
 } app_event_t;
 

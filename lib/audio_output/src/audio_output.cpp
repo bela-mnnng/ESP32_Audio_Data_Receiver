@@ -2,6 +2,7 @@
 #include "AudioTools/AudioLibs/AudioBoardStream.h"   // braucht arduino-audio-driver
 #include "AudioTools/Concurrency/RTOS.h"             // MutexRTOS, LockGuard
 #include "audio_output.h"
+#include "serial_console.h"
 
 // Genau EIN Board-Objekt für das ganze Programm. Als lokale Variable in
 // audio_output_init() würde es am Ende der Funktion wieder zerstört.
@@ -25,7 +26,7 @@ bool audio_output_init(void) {
     cfg.buffer_size     = 512;     // Bytes pro DMA-Puffer
 
     if (!kit.begin(cfg)) {
-        Serial.println("Audio output initialization failed.");
+        console_printf("Audio output initialization failed.\n");
         kit.end();
         return false;
     }
@@ -35,7 +36,7 @@ bool audio_output_init(void) {
     kit.setPAPower(true);
     audio_output_set_volume(50);
 
-    Serial.printf("Audio output initialized, %u Hz, volume %u %%.\n",
+    console_printf("Audio output initialized, %u Hz, volume %u %%.\n",
                   (unsigned)s_sample_rate, (unsigned)s_volume_percent);
     return true;
 }
@@ -70,7 +71,7 @@ void audio_output_set_volume(uint8_t percent) {
     LockGuard guard(s_codec_mutex);
     kit.setVolume(percent / 100.0f); // die Bibliothek erwartet 0.0 bis 1.0
     s_volume_percent = percent;
-    Serial.printf("Volume set to %u %%.\n", s_volume_percent);
+    console_printf("Volume set to %u %%.\n", s_volume_percent);
 }
 
 uint8_t audio_output_get_volume(void) {
@@ -92,12 +93,12 @@ void audio_output_test_tone(uint32_t duration_ms) {
     sine.begin(info, 440.0f);                        // 440 Hz
     sound.begin(info);
 
-    Serial.println("Audio output test tone...");
+    console_printf("Audio output test tone...\n");
     uint8_t buffer[512];
     uint32_t start = millis();
     while (millis() - start < duration_ms) {
         size_t n = sound.readBytes(buffer, sizeof(buffer));
         audio_output_write(buffer, n);               // derselbe Weg wie später Bluetooth/Spotify
     }
-    Serial.println("Audio output test tone done.");
+    console_printf("Audio output test tone done.\n");
 }

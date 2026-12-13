@@ -32,3 +32,12 @@ void bt_sink_stop(void);
  * false = empfangene Audiodaten verwerfen (z. B. während Spotify läuft).
  */
 void bt_sink_set_output_enabled(bool enabled);
+
+/* Verbundenes Smartphone trennen. Danach kommt EVT_BT_DISCONNECTED. */
+void bt_sink_disconnect(void);
+
+/* Wieder sichtbar und verbindbar machen (zum Testen, falls das Handy den Adapter nicht findet). */
+void bt_sink_make_discoverable(void);
+
+/* Für die Anzeige: "Disconnected", "Connecting", "Connected", "Disconnecting" */
+const char *bt_sink_state_name(void);
