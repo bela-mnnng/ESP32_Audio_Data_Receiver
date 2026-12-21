@@ -7,3 +7,6 @@
 /lib/config/secret
 
 /lib/config/secrets.h
+
+.venv/
+__pycache__/
