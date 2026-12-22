@@ -7,6 +7,7 @@
 #include "mode_fsm.h"
 #include "serial_console.h"
 #include "bt_pairing.h"
+#include "display_manager.h"
 
 static void restart(void) {
     ESP.restart();
