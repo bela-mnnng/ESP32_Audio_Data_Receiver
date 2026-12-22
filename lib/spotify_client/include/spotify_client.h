@@ -20,4 +20,7 @@ struct SpotifyMetadata {
     std::string cover_url;
 };
 
+// Wandelt Spotify-JSON-Daten in die Metadatenstruktur um.
+bool spotify_metadata_parse(const char *json,
+                            SpotifyMetadata &metadata);
 
