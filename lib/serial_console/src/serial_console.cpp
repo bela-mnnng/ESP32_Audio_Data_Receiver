@@ -6,6 +6,7 @@
 #include "mode_fsm.h"
 #include "bt_sink.h"
 #include "spotify_provisioning.h"  // Empfang der Spotify-Zugangsdaten
+#include "spotify_metadata_service.h"
 
 #define LINE_MAX_LEN 100
 
@@ -30,6 +31,8 @@ static void print_help(void) {
     console_printf("  bt sichtbar      Bluetooth wieder sichtbar machen\n");
     console_printf("  evt <name>       Ereignis ausloesen, z. B. evt bt_connected\n");
     console_printf("  restart          Neustart\n");
+    console_printf("  spotify status     Spotify-Status und Songdaten anzeigen\n");
+    console_printf("  spotify provision  Spotify-Zugangsdaten empfangen\n");
 }
 
 // "BT_CONNECTED" passt auf "bt_connected" (Groß-/Kleinschreibung egal).
@@ -41,6 +44,72 @@ static bool find_event(const char *name, app_event_t *out) {
         }
     }
     return false;
+}
+
+// Wandelt den Spotify-Betriebszustand in lesbaren Text um.
+static const char *spotify_status_name(
+    SpotifyMetadataServiceStatus status)
+{
+    switch (status)
+    {
+        case SpotifyMetadataServiceStatus::WaitingForCredentials:
+            return "Warte auf Zugangsdaten";
+
+        case SpotifyMetadataServiceStatus::WaitingForWifi:
+            return "Warte auf WLAN";
+
+        case SpotifyMetadataServiceStatus::WaitingForTime:
+            return "Warte auf Uhrzeit";
+
+        case SpotifyMetadataServiceStatus::RefreshingToken:
+            return "Erneuere Access Token";
+
+        case SpotifyMetadataServiceStatus::FetchingMetadata:
+            return "Rufe Metadaten ab";
+
+        case SpotifyMetadataServiceStatus::Ready:
+            return "Bereit";
+
+        case SpotifyMetadataServiceStatus::NoPlayback:
+            return "Keine Wiedergabe";
+
+        case SpotifyMetadataServiceStatus::RateLimited:
+            return "API-Limit erreicht";
+
+        case SpotifyMetadataServiceStatus::ReauthorizationRequired:
+            return "Erneute Anmeldung erforderlich";
+
+        case SpotifyMetadataServiceStatus::Error:
+            return "Kommunikationsfehler";
+
+        default:
+            return "Unbekannt";
+    }
+}
+
+// Gibt den Spotify-Status und die aktuellen Songdaten aus.
+static void print_spotify_status()
+{
+    SpotifyMetadata metadata;
+    SpotifyMetadataServiceStatus status;
+
+    if (!spotify_metadata_service_get_snapshot(metadata, status))
+    {
+        console_printf("Spotify Service nicht initialisiert.\n");
+        return;
+    }
+
+    console_printf("Spotify: %s\n", spotify_status_name(status));
+
+    if (metadata.has_track)
+    {
+        console_printf("Titel: %.120s\n", metadata.title.c_str());
+        console_printf("Interpret: %.120s\n", metadata.artist.c_str());
+        console_printf("Album: %.120s\n", metadata.album.c_str());
+
+        console_printf("Wiedergabe: %s\n",
+                       metadata.is_playing ? "Aktiv" : "Pausiert");
+    }
 }
 
 static void handle_line(char *line) {
@@ -115,7 +184,13 @@ static void handle_line(char *line) {
             return;
         }
         mode_controller_post(event);    // derselbe Weg wie echte Ereignisse
-    
+
+        } else if (strcmp(line, "spotify") == 0 &&
+               strcmp(arg, "status") == 0) {
+
+        // Gibt den aktuellen Spotify-Status aus.
+        print_spotify_status();
+
     } else if (strcmp(line, "spotify") == 0 &&
            strcmp(arg, "provision") == 0) {
 

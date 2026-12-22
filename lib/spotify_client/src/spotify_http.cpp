@@ -141,4 +141,120 @@ static String spotify_form_encode(const char *text)
 
     return encoded;
 }
+// Fordert mit dem Refresh Token einen neuen Access Token an.
+SpotifyHttpResult spotify_auth_refresh(
+    const char *client_id,
+    const char *ca_certificate,
+    SpotifyTokens &tokens)
+{
+    // Überprüft die benötigten Zugangsdaten.
+    if (!client_id || !client_id[0] ||
+        !ca_certificate || !ca_certificate[0] ||
+        tokens.refresh_token.empty())
+    {
+        return {SpotifyHttpStatus::InvalidArgument, 0, 0};
+    }
+
+    // Prüft, ob eine WLAN-Verbindung besteht.
+    if (WiFi.status() != WL_CONNECTED)
+    {
+        return {SpotifyHttpStatus::NoWifi, 0, 0};
+    }
+
+    // Erstellt eine sichere Verbindung mit Zertifikatsprüfung.
+    WiFiClientSecure client;
+    client.setCACert(ca_certificate);
+
+    HTTPClient http;
+    http.setConnectTimeout(5000);
+    http.setTimeout(5000);
+
+    // Verbindet sich mit dem Spotify-Authentifizierungsserver.
+    if (!http.begin(client,
+                    "https://accounts.spotify.com/api/token"))
+    {
+        return {SpotifyHttpStatus::NetworkError, 0, 0};
+    }
+
+    http.addHeader("Content-Type",
+                   "application/x-www-form-urlencoded");
+
+    // Bereitet das Auslesen der Wartezeit bei API-Limits vor.
+    const char *headers[] = {"Retry-After"};
+    http.collectHeaders(headers, 1);
+
+    // Erstellt die Anfragedaten für die Token-Erneuerung.
+    String body = "grant_type=refresh_token&refresh_token=";
+    body += spotify_form_encode(tokens.refresh_token.c_str());
+    body += "&client_id=";
+    body += spotify_form_encode(client_id);
+
+    // Sendet die POST-Anfrage an Spotify.
+    int code = http.POST(body);
+
+    SpotifyHttpResult result = {
+        SpotifyHttpStatus::HttpError, code, 0
+    };
+
+    // Verarbeitet eine erfolgreiche Token-Erneuerung.
+    if (code == 200)
+    {
+        String json = http.getString();
+
+        if (spotify_auth_parse_token_response(
+                json.c_str(), tokens, millis()))
+        {
+            result.status = SpotifyHttpStatus::Success;
+        }
+        else
+        {
+            result.status = SpotifyHttpStatus::ParseError;
+        }
+    }
+
+    // Prüft, ob der Refresh Token ungültig geworden ist.
+    else if (code == 400)
+    {
+        JsonDocument doc;
+        String json = http.getString();
+
+        if (!deserializeJson(doc, json))
+        {
+            const char *error = doc["error"] | "";
+
+            if (strcmp(error, "invalid_grant") == 0)
+            {
+                result.status =
+                    SpotifyHttpStatus::ReauthorizationRequired;
+            }
+        }
+    }
+
+    // Behandelt Zugriffs- und Netzwerkfehler.
+    else if (code == 401)
+    {
+        result.status = SpotifyHttpStatus::Unauthorized;
+    }
+    else if (code == 403)
+    {
+        result.status = SpotifyHttpStatus::Forbidden;
+    }
+    else if (code == 429)
+    {
+        long retry = http.header("Retry-After").toInt();
+
+        result.retry_after_seconds = retry > 0 ? retry : 0;
+        result.status = SpotifyHttpStatus::RateLimited;
+    }
+    else if (code < 0)
+    {
+        result.status = SpotifyHttpStatus::NetworkError;
+    }
+
+    // Beendet die HTTPS-Verbindung.
+    http.end();
+
+    return result;
+}
+
 #endif

@@ -9,6 +9,7 @@
 #include "bt_pairing.h"
 #include "display_manager.h"
 #include "spotify_http.h"  
+#include "spotify_metadata_service.h"
 
 static void restart(void) {
     ESP.restart();
@@ -45,11 +46,19 @@ void setup() {
     Serial.begin(115200);
     mode_controller_init();                 // Queue zuerst, ab bt_sink_start() kommen Ereignisse
     mode_fsm_init(&s_fsm_ops, millis());    // initialisiert und startet alle Komponenten
+
+    // Startet den Spotify Metadata Service im Hintergrund.
+    if (!spotify_metadata_service_init())
+    {
+        Serial.println("Spotify Metadata Service konnte nicht gestartet werden.");
+    }
 }
 
-void loop() {
-    serial_console_update();                // Testbefehle, z. B. WLAN-Daten eingeben
-    bt_pairing_update();                    // Taster KEY1
-    mode_controller_update();
-    delay(5);
-}
+void loop()
+    {
+        serial_console_update();           // Verarbeitet serielle Eingaben.
+        spotify_metadata_service_update(); // Übernimmt neue Spotify-Zugangsdaten.
+        bt_pairing_update();               // Verarbeitet den Taster KEY1.
+        mode_controller_update();          // Aktualisiert den Zustandsautomaten.
+        delay(5);
+    }
