@@ -1,4 +1,12 @@
 #pragma once
+
+// I2C-Pinbelegung des OLED-Displays
+constexpr int DISPLAY_SDA_PIN = 18;
+constexpr int DISPLAY_SCL_PIN = 23;
+
+// Taktfrequenz des Display-I2C-Busses in Hz
+constexpr uint32_t DISPLAY_I2C_FREQ = 100000;
+
 /*
  * board_pins.h – Pins des AI-Thinker ESP32 Audio Kit v2.2 (A221, Codec ES8388)
  *
