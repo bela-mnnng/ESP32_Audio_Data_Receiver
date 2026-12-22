@@ -5,6 +5,7 @@
 #include "mode_controller.h"
 #include "mode_fsm.h"
 #include "bt_sink.h"
+#include "spotify_provisioning.h"  // Empfang der Spotify-Zugangsdaten
 
 #define LINE_MAX_LEN 100
 
@@ -114,6 +115,15 @@ static void handle_line(char *line) {
             return;
         }
         mode_controller_post(event);    // derselbe Weg wie echte Ereignisse
+    
+    } else if (strcmp(line, "spotify") == 0 &&
+           strcmp(arg, "provision") == 0) {
+
+    // Aktiviert den Empfangsmodus für Spotify-Zugangsdaten.
+    spotify_provisioning_begin();
+
+    // Bestätigt dem PC die Empfangsbereitschaft.
+    console_printf("SPOTIFY_PROVISION_READY\n");
 
     } else if (strcmp(line, "restart") == 0) {
         ESP.restart();
@@ -160,6 +170,25 @@ void console_printf(const char *fmt, ...) {
 void serial_console_update(void) {
     while (Serial.available() > 0) {
         char c = (char)Serial.read();
+        // Leitet Zeichen im Empfangsmodus direkt an das Provisioning weiter.
+        SpotifyProvisioningResult result =
+            spotify_provisioning_receive(c);
+
+        if (result != SpotifyProvisioningResult::NotReceiving)
+        {
+            // Bestätigt die erfolgreiche Übertragung.
+            if (result == SpotifyProvisioningResult::Accepted)
+            {
+                console_printf("SPOTIFY_PROVISION_OK\n");
+            }
+            else if (result == SpotifyProvisioningResult::Rejected)
+            {
+                console_printf("SPOTIFY_PROVISION_ERROR\n");
+            }
+
+            // Verhindert die normale Konsolenausgabe der Zugangsdaten.
+            continue;
+        }
         bool line_done = false;
 
         lock();
