@@ -8,6 +8,7 @@
 #include "serial_console.h"
 #include "bt_pairing.h"
 #include "display_manager.h"
+#include "spotify_http.h"  
 
 static void restart(void) {
     ESP.restart();
