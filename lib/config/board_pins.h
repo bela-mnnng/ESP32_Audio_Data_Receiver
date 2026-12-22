@@ -1,3 +1,5 @@
+#include <stdint.h>  // Definition ganzzahliger Datentypen
+
 #pragma once
 
 // I2C-Pinbelegung des OLED-Displays

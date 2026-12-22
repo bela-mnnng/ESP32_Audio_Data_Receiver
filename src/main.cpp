@@ -8,6 +8,8 @@
 #include "serial_console.h"
 #include "bt_pairing.h"
 #include "display_manager.h"
+#include <Wire.h>        // I2C-Kommunikation
+#include "board_pins.h"  // GPIO-Konfiguration
 
 static void restart(void) {
     ESP.restart();
@@ -44,8 +46,16 @@ void setup() {
     Serial.begin(115200);
     mode_controller_init();                 // Queue zuerst, ab bt_sink_start() kommen Ereignisse
     mode_fsm_init(&s_fsm_ops, millis());    // initialisiert und startet alle Komponenten
-}
 
+    // Initialisiert den separaten I2C-Bus für das OLED-Display.
+    if (!Wire1.begin(DISPLAY_SDA_PIN,
+                    DISPLAY_SCL_PIN,
+                    DISPLAY_I2C_FREQ))
+        {
+            Serial.println("Display-I2C-Bus konnte nicht gestartet werden.");
+        }
+    }
+    
 void loop() {
     serial_console_update();                // Testbefehle, z. B. WLAN-Daten eingeben
     bt_pairing_update();                    // Taster KEY1
