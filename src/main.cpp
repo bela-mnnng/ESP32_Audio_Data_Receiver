@@ -8,6 +8,8 @@
 #include "serial_console.h"
 #include "bt_pairing.h"
 #include "display_manager.h"
+#include <Wire.h>        // I2C-Kommunikation
+#include "board_pins.h"  // GPIO-Konfiguration
 
 static void restart(void) {
     ESP.restart();
@@ -40,10 +42,27 @@ static const mode_fsm_ops_t s_fsm_ops = {
     .log           = log_line,
 };
 
-void setup() {
+void setup()
+{
     Serial.begin(115200);
-    mode_controller_init();                 // Queue zuerst, ab bt_sink_start() kommen Ereignisse
-    mode_fsm_init(&s_fsm_ops, millis());    // initialisiert und startet alle Komponenten
+
+    // Initialisiert den Zustandsautomaten und die Komponenten.
+    mode_controller_init();
+    mode_fsm_init(&s_fsm_ops, millis());
+
+    // Initialisiert den separaten I2C-Bus für das Display.
+    if (!Wire1.begin(DISPLAY_SDA_PIN,
+                     DISPLAY_SCL_PIN,
+                     DISPLAY_I2C_FREQ))
+    {
+        Serial.println("Display-I2C-Bus konnte nicht gestartet werden.");
+    }
+    // Initialisiert das Display bei erfolgreichem Busstart.
+    else if (display_manager_init(Wire1))
+    {
+        // Gibt eine Startmeldung auf dem Display aus.
+        display_manager_show_text("Audio Receiver\nSystemstart...");
+    }
 }
 
 void loop() {
